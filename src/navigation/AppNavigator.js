@@ -1,6 +1,8 @@
+import { ActivityIndicator, View, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../context/AuthContext";
 import LoginScreen from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
 import HomeScreen from "../screens/HomeScreen";
@@ -76,7 +78,15 @@ function MainTabNavigator() {
 }
 
 export default function AppNavigator() {
-  const isAuthenticated = true;
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
   if (!isAuthenticated) {
     return <AuthNavigator />;
@@ -84,3 +94,7 @@ export default function AppNavigator() {
 
   return <MainTabNavigator />;
 }
+
+const styles = StyleSheet.create({
+  loader: { flex: 1, justifyContent: "center", alignItems: "center" },
+});
