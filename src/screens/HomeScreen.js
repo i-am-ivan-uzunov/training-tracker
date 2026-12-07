@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Dimensions,
+  FlatList,
   Image,
   Modal,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +17,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { fetchWorkouts } from "../services/workoutsApi";
 
 const MENU_WIDTH = Dimensions.get("window").width * 0.72;
 
@@ -24,6 +28,33 @@ export default function HomeScreen() {
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const slideAnim = useRef(new Animated.Value(MENU_WIDTH)).current;
+
+  const [workouts, setWorkouts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadWorkouts = useCallback(async (isRefresh = false) => {
+    try {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError("");
+      const data = await fetchWorkouts();
+      setWorkouts(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err?.message || "Failed to load workouts.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadWorkouts(false);
+  }, [loadWorkouts]);
 
   useEffect(() => {
     setImageError(false);
@@ -89,9 +120,74 @@ export default function HomeScreen() {
 
   const showPhoto = Boolean(user?.photoUrl) && !imageError;
 
+  const renderWorkoutItem = ({ item }) => (
+    <View style={styles.workoutCard}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.workoutTitle}>{item.title}</Text>
+        <Text style={styles.focusBadge}>{item.focus}</Text>
+      </View>
+
+      <Text style={styles.workoutMeta}>
+        {item.date} • {item.duration_minutes} min
+      </Text>
+
+      <Text style={styles.workoutExercise}>
+        {item.main_exercise} — {item.weight_kg} kg
+      </Text>
+
+      {item.is_pr ? (
+        <Text style={styles.prText}>Personal Record (PR)</Text>
+      ) : null}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <Text style={styles.welcomeText}>Welcome, {displayName}!</Text>
+
+      {loading ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color="#111827" />
+          <Text style={styles.statusText}>Loading workouts...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.centerBox}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => loadWorkouts(false)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={workouts}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderWorkoutItem}
+          contentContainerStyle={
+            workouts.length === 0
+              ? styles.emptyListContainer
+              : styles.listContent
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadWorkouts(true)}
+              tintColor="#111827"
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.centerBox}>
+              <Text style={styles.emptyTitle}>No workouts yet</Text>
+              <Text style={styles.statusText}>
+                Pull down to refresh or add your first gym session.
+              </Text>
+            </View>
+          }
+        />
+      )}
 
       <Modal
         visible={menuVisible}
@@ -182,12 +278,104 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: "#f8fafc" },
+  container: {
+    flex: 1,
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    backgroundColor: "#f8fafc",
+  },
   welcomeText: {
     fontSize: 20,
     fontWeight: "bold",
     color: "#111827",
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+  centerBox: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+  },
+  statusText: {
+    marginTop: 10,
+    fontSize: 15,
+    color: "#6b7280",
+    textAlign: "center",
+  },
+  errorText: {
+    fontSize: 15,
+    color: "#b91c1c",
+    textAlign: "center",
+    marginBottom: 14,
+  },
+  retryButton: {
+    backgroundColor: "#111827",
+    paddingVertical: 11,
+    paddingHorizontal: 22,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  listContent: {
+    paddingBottom: 24,
+  },
+  emptyListContainer: {
+    flexGrow: 1,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  workoutCard: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  workoutTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#111827",
+    flex: 1,
+    marginRight: 8,
+  },
+  focusBadge: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#111827",
+    backgroundColor: "#e5e7eb",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
+  workoutMeta: {
+    fontSize: 13,
+    color: "#6b7280",
+    marginBottom: 6,
+  },
+  workoutExercise: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  prText: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#111827",
   },
   modalOverlay: {
     flex: 1,
