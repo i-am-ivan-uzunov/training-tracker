@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState } from "react";
 
 const AuthContext = createContext(null);
 
@@ -8,20 +8,29 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const trimmedEmail = email.trim();
-    const fallbackName = trimmedEmail.split('@')[0];
+    const fallbackName = trimmedEmail.split("@")[0];
     setUser((prev) => ({
-      name: prev?.email === trimmedEmail && prev?.name ? prev.name : fallbackName,
+      name:
+        prev?.email === trimmedEmail && prev?.name ? prev.name : fallbackName,
       email: trimmedEmail,
-      photoUrl: prev?.email === trimmedEmail ? prev?.photoUrl || '' : '',
+      photoUrl: prev?.email === trimmedEmail ? prev?.photoUrl || "" : "",
     }));
   };
 
-  const register = async (name, email, password, photoUrl = '') => {
+  const register = async (name, email, password, photoUrl = "") => {
     setUser({
       name: name.trim(),
       email: email.trim(),
       photoUrl: photoUrl.trim(),
     });
+  };
+
+  const updateName = async (newName) => {
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
+      return;
+    }
+    setUser((prev) => (prev ? { ...prev, name: trimmedName } : prev));
   };
 
   const logout = async () => {
@@ -41,6 +50,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         login,
         register,
+        updateName,
         logout,
         openMenuDrawer,
         setOpenDrawerFn,

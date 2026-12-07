@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Dimensions,
   Image,
@@ -7,6 +8,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,9 +18,11 @@ import { useAuth } from "../context/AuthContext";
 const MENU_WIDTH = Dimensions.get("window").width * 0.72;
 
 export default function HomeScreen() {
-  const { user, logout, setOpenDrawerFn } = useAuth();
+  const { user, logout, updateName, setOpenDrawerFn } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
   const slideAnim = useRef(new Animated.Value(MENU_WIDTH)).current;
 
   useEffect(() => {
@@ -26,13 +30,15 @@ export default function HomeScreen() {
   }, [user?.photoUrl]);
 
   const openMenu = useCallback(() => {
+    setEditingName(false);
+    setNameInput(user?.name || "");
     setMenuVisible(true);
     Animated.timing(slideAnim, {
       toValue: 0,
       duration: 240,
       useNativeDriver: true,
     }).start();
-  }, [slideAnim]);
+  }, [slideAnim, user?.name]);
 
   useEffect(() => {
     setOpenDrawerFn(() => openMenu);
@@ -40,6 +46,7 @@ export default function HomeScreen() {
   }, [openMenu, setOpenDrawerFn]);
 
   const closeMenu = (callback) => {
+    setEditingName(false);
     Animated.timing(slideAnim, {
       toValue: MENU_WIDTH,
       duration: 200,
@@ -50,6 +57,20 @@ export default function HomeScreen() {
         callback();
       }
     });
+  };
+
+  const handleStartEditName = () => {
+    setNameInput(user?.name || "");
+    setEditingName(true);
+  };
+
+  const handleSaveName = async () => {
+    if (!nameInput.trim()) {
+      Alert.alert("Error", "Please enter a valid name.");
+      return;
+    }
+    await updateName(nameInput);
+    setEditingName(false);
   };
 
   const handleLogOut = () => {
@@ -107,6 +128,41 @@ export default function HomeScreen() {
               )}
               <Text style={styles.userName}>{displayName}</Text>
               <Text style={styles.userEmail}>{user?.email || ""}</Text>
+
+              {editingName ? (
+                <View style={styles.editBox}>
+                  <TextInput
+                    style={styles.nameInput}
+                    placeholder="New name"
+                    value={nameInput}
+                    onChangeText={setNameInput}
+                  />
+                  <View style={styles.editActions}>
+                    <TouchableOpacity
+                      style={styles.saveButton}
+                      onPress={handleSaveName}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.saveButtonText}>Save</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.cancelButton}
+                      onPress={() => setEditingName(false)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.cancelButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={styles.changeNameButton}
+                  onPress={handleStartEditName}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.changeNameButtonText}>Change Name</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             <View style={styles.drawerFooter}>
@@ -202,6 +258,64 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#6b7280",
     textAlign: "center",
+    marginBottom: 16,
+  },
+  changeNameButton: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "#111827",
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 8,
+    width: "100%",
+    alignItems: "center",
+  },
+  changeNameButtonText: {
+    color: "#111827",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  editBox: {
+    width: "100%",
+    marginTop: 4,
+  },
+  nameInput: {
+    borderWidth: 1,
+    borderColor: "#bbb",
+    borderRadius: 8,
+    padding: 10,
+    backgroundColor: "#fff",
+    marginBottom: 10,
+  },
+  editActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  saveButton: {
+    flex: 1,
+    backgroundColor: "#111827",
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  saveButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  cancelButton: {
+    flex: 1,
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "#111827",
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  cancelButtonText: {
+    color: "#111827",
+    fontSize: 14,
+    fontWeight: "600",
   },
   drawerFooter: {
     borderTopWidth: 1,
