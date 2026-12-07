@@ -79,11 +79,13 @@ const sortByNewest = (list) =>
   });
 
 export default function HomeScreen({ navigation }) {
-  const { user, logout, updateName, setOpenDrawerFn } = useAuth();
+  const { user, logout, updateProfile, setOpenDrawerFn } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [editingName, setEditingName] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [nameInput, setNameInput] = useState("");
+  const [photoInput, setPhotoInput] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
   const slideAnim = useRef(new Animated.Value(MENU_WIDTH)).current;
 
   const [workouts, setWorkouts] = useState([]);
@@ -153,15 +155,16 @@ export default function HomeScreen({ navigation }) {
   }, [focusFilters, selectedFocus, workouts]);
 
   const openMenu = useCallback(() => {
-    setEditingName(false);
+    setEditingProfile(false);
     setNameInput(user?.name || "");
+    setPhotoInput(user?.photoUrl || "");
     setMenuVisible(true);
     Animated.timing(slideAnim, {
       toValue: 0,
       duration: 240,
       useNativeDriver: true,
     }).start();
-  }, [slideAnim, user?.name]);
+  }, [slideAnim, user?.name, user?.photoUrl]);
 
   useEffect(() => {
     setOpenDrawerFn(() => openMenu);
@@ -169,7 +172,7 @@ export default function HomeScreen({ navigation }) {
   }, [openMenu, setOpenDrawerFn]);
 
   const closeMenu = (callback) => {
-    setEditingName(false);
+    setEditingProfile(false);
     Animated.timing(slideAnim, {
       toValue: MENU_WIDTH,
       duration: 200,
@@ -182,18 +185,28 @@ export default function HomeScreen({ navigation }) {
     });
   };
 
-  const handleStartEditName = () => {
+  const handleStartEditProfile = () => {
     setNameInput(user?.name || "");
-    setEditingName(true);
+    setPhotoInput(user?.photoUrl || "");
+    setEditingProfile(true);
   };
 
-  const handleSaveName = async () => {
+  const handleSaveProfile = async () => {
     if (!nameInput.trim()) {
       Alert.alert("Error", "Please enter a valid name.");
       return;
     }
-    await updateName(nameInput);
-    setEditingName(false);
+    try {
+      setSavingProfile(true);
+      setImageError(false);
+      await updateProfile({
+        name: nameInput.trim(),
+        photoUrl: photoInput.trim(),
+      });
+      setEditingProfile(false);
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleLogOut = () => {
@@ -382,25 +395,44 @@ export default function HomeScreen({ navigation }) {
               <Text style={styles.userName}>{displayName}</Text>
               <Text style={styles.userEmail}>{user?.email || ""}</Text>
 
-              {editingName ? (
+              {editingProfile ? (
                 <View style={styles.editBox}>
+                  <Text style={styles.fieldMiniLabel}>Name</Text>
                   <TextInput
                     style={styles.nameInput}
-                    placeholder="New name"
+                    placeholder="Your name"
                     value={nameInput}
                     onChangeText={setNameInput}
                   />
+
+                  <Text style={styles.fieldMiniLabel}>Profile Photo URL</Text>
+                  <TextInput
+                    style={styles.nameInput}
+                    placeholder="https://example.com/photo.jpg"
+                    value={photoInput}
+                    onChangeText={setPhotoInput}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+
                   <View style={styles.editActions}>
                     <TouchableOpacity
-                      style={styles.saveButton}
-                      onPress={handleSaveName}
+                      style={[
+                        styles.saveButton,
+                        savingProfile && styles.buttonDisabled,
+                      ]}
+                      onPress={handleSaveProfile}
+                      disabled={savingProfile}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.saveButtonText}>Save</Text>
+                      <Text style={styles.saveButtonText}>
+                        {savingProfile ? "Saving..." : "Save"}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.cancelButton}
-                      onPress={() => setEditingName(false)}
+                      onPress={() => setEditingProfile(false)}
+                      disabled={savingProfile}
                       activeOpacity={0.8}
                     >
                       <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -410,10 +442,10 @@ export default function HomeScreen({ navigation }) {
               ) : (
                 <TouchableOpacity
                   style={styles.changeNameButton}
-                  onPress={handleStartEditName}
+                  onPress={handleStartEditProfile}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.changeNameButtonText}>Change Name</Text>
+                  <Text style={styles.changeNameButtonText}>Edit Profile</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -711,6 +743,12 @@ const styles = StyleSheet.create({
     width: "100%",
     marginTop: 4,
   },
+  fieldMiniLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#374151",
+    marginBottom: 4,
+  },
   nameInput: {
     borderWidth: 1,
     borderColor: "#bbb",
@@ -748,6 +786,9 @@ const styles = StyleSheet.create({
     color: "#111827",
     fontSize: 14,
     fontWeight: "600",
+  },
+  buttonDisabled: {
+    opacity: 0.7,
   },
   drawerFooter: {
     borderTopWidth: 1,

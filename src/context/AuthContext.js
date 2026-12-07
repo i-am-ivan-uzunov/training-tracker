@@ -193,9 +193,13 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const updateName = async (newName) => {
-    const cleanName = typeof newName === "string" ? newName.trim() : "";
-    if (!cleanName || !user) return;
+  const updateProfile = async ({ name, photoUrl }) => {
+    if (!user) return;
+    const cleanName = typeof name === "string" ? name.trim() : user.name;
+    const cleanPhotoUrl =
+      typeof photoUrl === "string" ? photoUrl.trim() : user.photoUrl || "";
+
+    if (!cleanName) return;
 
     if (accessToken) {
       const response = await fetch(`${AUTH_ENDPOINT}/user`, {
@@ -204,7 +208,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({
           data: {
             name: cleanName,
-            photoUrl: user.photoUrl || "",
+            photoUrl: cleanPhotoUrl,
           },
         }),
       });
@@ -216,7 +220,13 @@ export function AuthProvider({ children }) {
       }
     }
 
-    setUser((prev) => (prev ? { ...prev, name: cleanName } : prev));
+    setUser((prev) =>
+      prev ? { ...prev, name: cleanName, photoUrl: cleanPhotoUrl } : prev,
+    );
+  };
+
+  const updateName = async (newName) => {
+    await updateProfile({ name: newName, photoUrl: user?.photoUrl || "" });
   };
 
   const logout = async () => {
@@ -244,6 +254,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         updateName,
+        updateProfile,
         openDrawerFn,
         setOpenDrawerFn,
       }}
