@@ -1,100 +1,58 @@
-import { ActivityIndicator, View, StyleSheet } from "react-native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../context/AuthContext";
-import LoginScreen from "../screens/LoginScreen";
-import RegisterScreen from "../screens/RegisterScreen";
-import HomeScreen from "../screens/HomeScreen";
-import DetailsScreen from "../screens/DetailsScreen";
-import ProfileScreen from "../screens/ProfileScreen";
+import { TouchableOpacity, StyleSheet } from 'react-native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
+import LogInScreen from '../screens/LogInScreen';
+import RegisterScreen from '../screens/RegisterScreen';
+import HomeScreen from '../screens/HomeScreen';
 
-const AuthStack = createNativeStackNavigator();
-const MainTabs = createBottomTabNavigator();
-const HomeStack = createNativeStackNavigator();
-
-function AuthNavigator() {
-  return (
-    <AuthStack.Navigator screenOptions={{ headerShown: true }}>
-      <AuthStack.Screen
-        name="Login"
-        component={LoginScreen}
-        options={{ title: "Вход" }}
-      />
-      <AuthStack.Screen
-        name="Register"
-        component={RegisterScreen}
-        options={{ title: "Регистрация" }}
-      />
-    </AuthStack.Navigator>
-  );
-}
-
-function HomeStackNavigator() {
-  return (
-    <HomeStack.Navigator>
-      <HomeStack.Screen
-        name="HomeList"
-        component={HomeScreen}
-        options={{ title: "Тренировки и мачове" }}
-      />
-      <HomeStack.Screen
-        name="Details"
-        component={DetailsScreen}
-        options={{ title: "Детайли" }}
-      />
-    </HomeStack.Navigator>
-  );
-}
-
-function MainTabNavigator() {
-  return (
-    <MainTabs.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName = "home-outline";
-          if (route.name === "HomeTab") {
-            iconName = focused ? "football" : "football-outline";
-          } else if (route.name === "ProfileTab") {
-            iconName = focused ? "person" : "person-outline";
-          }
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-      })}
-    >
-      <MainTabs.Screen
-        name="HomeTab"
-        component={HomeStackNavigator}
-        options={{ title: "Начало" }}
-      />
-      <MainTabs.Screen
-        name="ProfileTab"
-        component={ProfileScreen}
-        options={{ title: "Профил" }}
-      />
-    </MainTabs.Navigator>
-  );
-}
+const Stack = createNativeStackNavigator();
 
 export default function AppNavigator() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, openMenuDrawer } = useAuth();
 
-  if (isLoading) {
+  if (!isAuthenticated) {
     return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" />
-      </View>
+      <Stack.Navigator initialRouteName="LogIn">
+        <Stack.Screen
+          name="LogIn"
+          component={LogInScreen}
+          options={{ title: 'Log In' }}
+        />
+        <Stack.Screen
+          name="Register"
+          component={RegisterScreen}
+          options={{ title: 'Register' }}
+        />
+      </Stack.Navigator>
     );
   }
 
-  if (!isAuthenticated) {
-    return <AuthNavigator />;
-  }
-
-  return <MainTabNavigator />;
+  return (
+    <Stack.Navigator>
+      <Stack.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          title: 'Gym Workouts',
+          headerRight: () => (
+            <TouchableOpacity
+              style={styles.headerMenuButton}
+              onPress={openMenuDrawer}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="menu" size={26} color="#111827" />
+            </TouchableOpacity>
+          ),
+        }}
+      />
+    </Stack.Navigator>
+  );
 }
 
 const styles = StyleSheet.create({
-  loader: { flex: 1, justifyContent: "center", alignItems: "center" },
+  headerMenuButton: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
 });

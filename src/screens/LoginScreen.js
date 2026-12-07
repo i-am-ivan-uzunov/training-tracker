@@ -1,77 +1,91 @@
-import { useState } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert } from "react-native";
-import { useAuth } from "../context/AuthContext";
+import { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 
-export default function LoginScreen({ navigation }) {
+export default function LogInScreen({ navigation }) {
   const { login } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
-  const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert("Грешка", "Моля, въведи имейл и парола.");
+  const handleLogIn = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert('Error', 'Please enter email and password.');
       return;
     }
 
-    try {
-      setSubmitting(true);
-      await login(email, password);
-    } catch (e) {
-      Alert.alert("Грешка при вход", "Неуспешен вход.");
-    } finally {
-      setSubmitting(false);
-    }
+    await login(email, password);
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Вход в системата</Text>
+      <Text style={styles.title}>Log In</Text>
+
       <TextInput
         style={styles.input}
-        placeholder="Имейл"
+        placeholder="Email"
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
       />
+
       <TextInput
         style={styles.input}
-        placeholder="Парола"
+        placeholder="Password"
         secureTextEntry
         value={password}
         onChangeText={setPassword}
       />
-      <View style={styles.buttonWrap}>
-        <Button
-          title={submitting ? "Влизане..." : "Вход"}
-          onPress={handleLogin}
-          disabled={submitting}
-        />
-      </View>
-      <Button
-        title="Създай нов акаунт"
-        onPress={() => navigation.navigate("Register")}
-      />
+
+      <TouchableOpacity style={styles.loginButton} onPress={handleLogIn} activeOpacity={0.8}>
+        <Text style={styles.loginButtonText}>Log In</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.registerButton}
+        onPress={() => navigation.navigate('Register')}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.registerButtonText}>Go to Register</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 20 },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    textAlign: "center",
-  },
+  container: { flex: 1, justifyContent: 'center', padding: 20 },
+  title: { fontSize: 26, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: '#bbb',
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
   },
-  buttonWrap: { marginBottom: 12 },
+  loginButton: {
+    backgroundColor: '#111827',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  registerButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#111827',
+    paddingVertical: 13,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  registerButtonText: {
+    color: '#111827',
+    fontSize: 15,
+    fontWeight: '600',
+  },
 });

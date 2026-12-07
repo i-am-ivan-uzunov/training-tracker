@@ -1,84 +1,123 @@
-import { useState } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert } from "react-native";
-import { useAuth } from "../context/AuthContext";
+import { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 
 export default function RegisterScreen({ navigation }) {
   const { register } = useAuth();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || !password.trim()) {
-      Alert.alert("Грешка", "Моля, попълни всички полета.");
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
+      Alert.alert('Error', 'Please fill in all required fields.');
       return;
     }
 
-    try {
-      setSubmitting(true);
-      await register(name, email, password);
-    } catch (e) {
-      Alert.alert("Грешка при регистрация", "Неуспешна регистрация.");
-    } finally {
-      setSubmitting(false);
+    if (password !== confirmPassword) {
+      Alert.alert('Error', 'Passwords do not match.');
+      return;
     }
+
+    await register(name, email, password, photoUrl);
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Регистрация на играч</Text>
+      <Text style={styles.title}>Register</Text>
+
       <TextInput
         style={styles.input}
-        placeholder="Име"
+        placeholder="Name"
         value={name}
         onChangeText={setName}
       />
+
       <TextInput
         style={styles.input}
-        placeholder="Имейл"
+        placeholder="Email"
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
       />
+
       <TextInput
         style={styles.input}
-        placeholder="Парола"
+        placeholder="Profile Photo URL (optional)"
+        autoCapitalize="none"
+        keyboardType="url"
+        value={photoUrl}
+        onChangeText={setPhotoUrl}
+      />
+
+      <TextInput
+        style={styles.input}
+        placeholder="Password"
         secureTextEntry
         value={password}
         onChangeText={setPassword}
       />
-      <View style={styles.buttonWrap}>
-        <Button
-          title={submitting ? "Регистриране..." : "Регистрация"}
-          onPress={handleRegister}
-          disabled={submitting}
-        />
-      </View>
-      <Button
-        title="Вече имам акаунт — Вход"
-        onPress={() => navigation.navigate("Login")}
+
+      <TextInput
+        style={styles.input}
+        placeholder="Repeat Password"
+        secureTextEntry
+        value={confirmPassword}
+        onChangeText={setConfirmPassword}
       />
+
+      <TouchableOpacity style={styles.registerActionButton} onPress={handleRegister} activeOpacity={0.8}>
+        <Text style={styles.registerActionButtonText}>Register</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => navigation.navigate('LogIn')}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.backButtonText}>Back to Log In</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 20 },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    textAlign: "center",
-  },
+  container: { flex: 1, justifyContent: 'center', padding: 20 },
+  title: { fontSize: 26, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: '#bbb',
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
   },
-  buttonWrap: { marginBottom: 12 },
+  registerActionButton: {
+    backgroundColor: '#111827',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  registerActionButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  backButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#111827',
+    paddingVertical: 13,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  backButtonText: {
+    color: '#111827',
+    fontSize: 15,
+    fontWeight: '600',
+  },
 });
