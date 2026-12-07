@@ -56,6 +56,8 @@ training-tracker/
 ├── eas.json                    # EAS Build configuration for Android APK generation
 ├── package.json                # Project dependencies and scripts
 └── README.md                   # Project documentation and functional guide
+```
+
 
 Core Features
 1. Authentication & Persistent Session
