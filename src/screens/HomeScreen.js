@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -9,19 +9,76 @@ import {
   Modal,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { fetchWorkouts } from "../services/workoutsApi";
 
 const MENU_WIDTH = Dimensions.get("window").width * 0.72;
+const DEFAULT_FOCUS_TYPES = [
+  "Strength",
+  "Hypertrophy",
+  "Conditioning",
+  "Mobility",
+];
 
-export default function HomeScreen() {
+const getSortableDateValue = (dateStr) => {
+  if (!dateStr || typeof dateStr !== "string") return 0;
+  const trimmed = dateStr.trim();
+
+  if (trimmed.includes("/")) {
+    const parts = trimmed.split("/");
+    if (parts.length === 3) {
+      const day = Number(parts[0]);
+      const month = Number(parts[1]);
+      const year = Number(parts[2]);
+      if (
+        Number.isInteger(day) &&
+        Number.isInteger(month) &&
+        Number.isInteger(year)
+      ) {
+        return year * 10000 + month * 100 + day;
+      }
+    }
+  }
+
+  if (trimmed.includes("-")) {
+    const parts = trimmed.split("-");
+    if (parts.length === 3) {
+      const year = Number(parts[0]);
+      const month = Number(parts[1]);
+      const day = Number(parts[2]);
+      if (
+        Number.isInteger(day) &&
+        Number.isInteger(month) &&
+        Number.isInteger(year)
+      ) {
+        return year * 10000 + month * 100 + day;
+      }
+    }
+  }
+
+  return 0;
+};
+
+const sortByNewest = (list) =>
+  [...list].sort((a, b) => {
+    const dateValA = getSortableDateValue(a?.date);
+    const dateValB = getSortableDateValue(b?.date);
+    if (dateValA !== dateValB) {
+      return dateValB - dateValA;
+    }
+    return Number(b?.id || 0) - Number(a?.id || 0);
+  });
+
+export default function HomeScreen({ navigation }) {
   const { user, logout, updateName, setOpenDrawerFn } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -30,35 +87,70 @@ export default function HomeScreen() {
   const slideAnim = useRef(new Animated.Value(MENU_WIDTH)).current;
 
   const [workouts, setWorkouts] = useState([]);
+  const [selectedFocus, setSelectedFocus] = useState("All");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const loadWorkouts = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+  const loadWorkouts = useCallback(
+    async ({ isRefresh = false, silent = false } = {}) => {
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else if (!silent) {
+          setLoading(true);
+        }
+        setError("");
+        const data = await fetchWorkouts();
+        setWorkouts(Array.isArray(data) ? data : []);
+      } catch (err) {
+        setError(err?.message || "Failed to load workouts.");
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-      setError("");
-      const data = await fetchWorkouts();
-      setWorkouts(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err?.message || "Failed to load workouts.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
-  useEffect(() => {
-    loadWorkouts(false);
-  }, [loadWorkouts]);
+  useFocusEffect(
+    useCallback(() => {
+      loadWorkouts({ silent: workouts.length > 0 });
+    }, [loadWorkouts, workouts.length]),
+  );
 
   useEffect(() => {
     setImageError(false);
   }, [user?.photoUrl]);
+
+  const focusFilters = useMemo(() => {
+    const extraTypes = Array.from(
+      new Set(
+        workouts
+          .map((item) => (item?.focus || "").trim())
+          .filter((type) => type && !DEFAULT_FOCUS_TYPES.includes(type)),
+      ),
+    );
+    return ["All", ...DEFAULT_FOCUS_TYPES, ...extraTypes];
+  }, [workouts]);
+
+  const groupedSections = useMemo(() => {
+    const orderedTypes = focusFilters.filter((type) => type !== "All");
+    const targetTypes =
+      selectedFocus === "All" ? orderedTypes : [selectedFocus];
+
+    return targetTypes
+      .map((type) => {
+        const items = sortByNewest(
+          workouts.filter((item) => (item?.focus || "Other").trim() === type),
+        );
+        return {
+          focus: type,
+          data: items,
+        };
+      })
+      .filter((section) => section.data.length > 0);
+  }, [focusFilters, selectedFocus, workouts]);
 
   const openMenu = useCallback(() => {
     setEditingName(false);
@@ -120,8 +212,13 @@ export default function HomeScreen() {
 
   const showPhoto = Boolean(user?.photoUrl) && !imageError;
 
-  const renderWorkoutItem = ({ item }) => (
-    <View style={styles.workoutCard}>
+  const renderWorkoutCard = (item) => (
+    <TouchableOpacity
+      key={String(item.id)}
+      style={styles.workoutCard}
+      onPress={() => navigation.navigate("WorkoutDetails", { workout: item })}
+      activeOpacity={0.75}
+    >
       <View style={styles.cardHeader}>
         <Text style={styles.workoutTitle}>{item.title}</Text>
         <Text style={styles.focusBadge}>{item.focus}</Text>
@@ -138,12 +235,68 @@ export default function HomeScreen() {
       {item.is_pr ? (
         <Text style={styles.prText}>Personal Record (PR)</Text>
       ) : null}
+    </TouchableOpacity>
+  );
+
+  const renderSection = ({ item: section }) => (
+    <View style={styles.sectionBlock}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>{section.focus}</Text>
+        <Text style={styles.sectionCount}>{section.data.length}</Text>
+      </View>
+      {section.data.map(renderWorkoutCard)}
     </View>
   );
 
   return (
     <View style={styles.container}>
       <Text style={styles.welcomeText}>Welcome, {displayName}!</Text>
+
+      <View style={styles.topActionsRow}>
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => navigation.navigate("WorkoutForm")}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.addButtonText}>+ Add Workout</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.statsButton}
+          onPress={() => navigation.navigate("Statistics")}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.statsButtonText}>Statistics</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterBar}
+        contentContainerStyle={styles.filterBarContent}
+      >
+        {focusFilters.map((type) => {
+          const isActive = selectedFocus === type;
+          return (
+            <TouchableOpacity
+              key={type}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}
+              onPress={() => setSelectedFocus(type)}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  isActive && styles.filterChipTextActive,
+                ]}
+              >
+                {type}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {loading ? (
         <View style={styles.centerBox}>
@@ -155,7 +308,7 @@ export default function HomeScreen() {
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity
             style={styles.retryButton}
-            onPress={() => loadWorkouts(false)}
+            onPress={() => loadWorkouts()}
             activeOpacity={0.8}
           >
             <Text style={styles.retryButtonText}>Retry</Text>
@@ -163,26 +316,30 @@ export default function HomeScreen() {
         </View>
       ) : (
         <FlatList
-          data={workouts}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={renderWorkoutItem}
+          data={groupedSections}
+          keyExtractor={(section) => section.focus}
+          renderItem={renderSection}
           contentContainerStyle={
-            workouts.length === 0
+            groupedSections.length === 0
               ? styles.emptyListContainer
               : styles.listContent
           }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => loadWorkouts(true)}
+              onRefresh={() => loadWorkouts({ isRefresh: true })}
               tintColor="#111827"
             />
           }
           ListEmptyComponent={
             <View style={styles.centerBox}>
-              <Text style={styles.emptyTitle}>No workouts yet</Text>
+              <Text style={styles.emptyTitle}>
+                {selectedFocus === "All"
+                  ? "No workouts yet"
+                  : `No ${selectedFocus} workouts yet`}
+              </Text>
               <Text style={styles.statusText}>
-                Pull down to refresh or add your first gym session.
+                Pull down to refresh or add a new training session.
               </Text>
             </View>
           }
@@ -288,7 +445,67 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     color: "#111827",
-    marginBottom: 16,
+    marginBottom: 12,
+  },
+  topActionsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 12,
+  },
+  addButton: {
+    flex: 1.4,
+    backgroundColor: "#111827",
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  addButtonText: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "bold",
+  },
+  statsButton: {
+    flex: 1,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#111827",
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  statsButtonText: {
+    color: "#111827",
+    fontSize: 15,
+    fontWeight: "bold",
+  },
+  filterBar: {
+    maxHeight: 42,
+    marginBottom: 12,
+  },
+  filterBarContent: {
+    alignItems: "center",
+    gap: 8,
+    paddingRight: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+  },
+  filterChipActive: {
+    backgroundColor: "#111827",
+    borderColor: "#111827",
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  filterChipTextActive: {
+    color: "#fff",
   },
   centerBox: {
     flex: 1,
@@ -330,11 +547,38 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#111827",
   },
+  sectionBlock: {
+    marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e5e7eb",
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  sectionCount: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#374151",
+    backgroundColor: "#e5e7eb",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    overflow: "hidden",
+  },
   workoutCard: {
     backgroundColor: "#fff",
     borderRadius: 10,
     padding: 14,
-    marginBottom: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: "#e5e7eb",
   },

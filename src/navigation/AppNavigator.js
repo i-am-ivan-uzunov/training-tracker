@@ -6,6 +6,9 @@ import { useAuth } from "../context/AuthContext";
 import LogInScreen from "../screens/LogInScreen";
 import RegisterScreen from "../screens/RegisterScreen";
 import HomeScreen from "../screens/HomeScreen";
+import WorkoutDetailsScreen from "../screens/WorkoutDetailsScreen";
+import WorkoutFormScreen from "../screens/WorkoutFormScreen";
+import StatisticsScreen from "../screens/StatisticsScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -46,6 +49,23 @@ export default function AppNavigator() {
                 </TouchableOpacity>
               ),
             }}
+          />
+          <Stack.Screen
+            name="WorkoutDetails"
+            component={WorkoutDetailsScreen}
+            options={{ title: "Workout Details" }}
+          />
+          <Stack.Screen
+            name="WorkoutForm"
+            component={WorkoutFormScreen}
+            options={({ route }) => ({
+              title: route?.params?.workout ? "Edit Workout" : "Add Workout",
+            })}
+          />
+          <Stack.Screen
+            name="Statistics"
+            component={StatisticsScreen}
+            options={{ title: "Statistics" }}
           />
         </Stack.Navigator>
       ) : (

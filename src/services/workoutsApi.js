@@ -1,79 +1,94 @@
 import { SUPABASE_ANON_KEY, WORKOUTS_ENDPOINT } from "../config/supabase";
 
-const getHeaders = (extra = {}) => ({
+const headers = {
   apikey: SUPABASE_ANON_KEY,
   Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
   "Content-Type": "application/json",
-  ...extra,
-});
+  Prefer: "return=representation",
+};
 
-const parseError = async (response) => {
+const parseErrorMessage = async (response, fallback) => {
   try {
     const data = await response.json();
-    return (
-      data?.message || data?.error || `Request failed (${response.status})`
-    );
+    return data?.message || data?.error || fallback;
   } catch {
-    return `Request failed (${response.status})`;
+    return fallback;
   }
 };
 
-export const fetchWorkouts = async () => {
-  const response = await fetch(`${WORKOUTS_ENDPOINT}?order=created_at.desc`, {
+export async function fetchWorkouts() {
+  const response = await fetch(`${WORKOUTS_ENDPOINT}?order=date.desc,id.desc`, {
     method: "GET",
-    headers: getHeaders(),
+    headers: {
+      ...headers,
+      "Cache-Control": "no-cache",
+    },
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    throw new Error(
+      await parseErrorMessage(
+        response,
+        `Failed to load workouts (${response.status})`,
+      ),
+    );
   }
 
   return response.json();
-};
+}
 
-export const createWorkout = async (workoutData) => {
+export async function createWorkout(workoutData) {
   const response = await fetch(WORKOUTS_ENDPOINT, {
     method: "POST",
-    headers: getHeaders({ Prefer: "return=representation" }),
+    headers,
     body: JSON.stringify(workoutData),
   });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    throw new Error(
+      await parseErrorMessage(
+        response,
+        `Failed to create workout (${response.status})`,
+      ),
+    );
   }
 
-  const rows = await response.json();
-  return Array.isArray(rows) ? rows[0] : rows;
-};
+  const created = await response.json();
+  return Array.isArray(created) ? created[0] : created;
+}
 
-export const updateWorkout = async (id, updates) => {
-  const response = await fetch(
-    `${WORKOUTS_ENDPOINT}?id=eq.${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      headers: getHeaders({ Prefer: "return=representation" }),
-      body: JSON.stringify(updates),
-    },
-  );
+export async function updateWorkout(id, workoutData) {
+  const response = await fetch(`${WORKOUTS_ENDPOINT}?id=eq.${id}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(workoutData),
+  });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    throw new Error(
+      await parseErrorMessage(
+        response,
+        `Failed to update workout (${response.status})`,
+      ),
+    );
   }
 
-  const rows = await response.json();
-  return Array.isArray(rows) ? rows[0] : rows;
-};
+  const updated = await response.json();
+  return Array.isArray(updated) ? updated[0] : updated;
+}
 
-export const deleteWorkout = async (id) => {
-  const response = await fetch(
-    `${WORKOUTS_ENDPOINT}?id=eq.${encodeURIComponent(id)}`,
-    {
-      method: "DELETE",
-      headers: getHeaders({ Prefer: "return=minimal" }),
-    },
-  );
+export async function deleteWorkout(id) {
+  const response = await fetch(`${WORKOUTS_ENDPOINT}?id=eq.${id}`, {
+    method: "DELETE",
+    headers,
+  });
 
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    throw new Error(
+      await parseErrorMessage(
+        response,
+        `Failed to delete workout (${response.status})`,
+      ),
+    );
   }
-};
+}
