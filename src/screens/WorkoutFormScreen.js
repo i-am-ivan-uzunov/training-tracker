@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import { createWorkout, updateWorkout } from "../services/workoutsApi";
 
 const FOCUS_OPTIONS = ["Strength", "Hypertrophy", "Conditioning", "Mobility"];
@@ -90,6 +91,7 @@ const parseDateParts = (dateStr) => {
 };
 
 export default function WorkoutFormScreen({ route, navigation }) {
+  const { user, accessToken } = useAuth();
   const existingWorkout = route?.params?.workout || null;
   const isEditing = Boolean(existingWorkout?.id);
   const scrollRef = useRef(null);
@@ -202,10 +204,10 @@ export default function WorkoutFormScreen({ route, navigation }) {
       setError("");
 
       if (isEditing) {
-        await updateWorkout(existingWorkout.id, payload);
+        await updateWorkout(existingWorkout.id, payload, user?.id, accessToken);
         navigation.popToTop();
       } else {
-        await createWorkout(payload);
+        await createWorkout(payload, user?.id, accessToken);
         navigation.goBack();
       }
     } catch (err) {

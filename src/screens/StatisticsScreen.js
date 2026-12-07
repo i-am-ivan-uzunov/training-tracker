@@ -9,9 +9,11 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
+import { useAuth } from "../context/AuthContext";
 import { fetchWorkouts } from "../services/workoutsApi";
 
 export default function StatisticsScreen() {
+  const { user, accessToken } = useAuth();
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -19,6 +21,13 @@ export default function StatisticsScreen() {
 
   const loadStats = useCallback(
     async ({ isRefresh = false, silent = false } = {}) => {
+      if (!user?.id) {
+        setWorkouts([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
       try {
         if (isRefresh) {
           setRefreshing(true);
@@ -26,7 +35,7 @@ export default function StatisticsScreen() {
           setLoading(true);
         }
         setError("");
-        const data = await fetchWorkouts();
+        const data = await fetchWorkouts(user.id, accessToken);
         setWorkouts(Array.isArray(data) ? data : []);
       } catch (err) {
         setError(err?.message || "Failed to load statistics.");
@@ -35,7 +44,7 @@ export default function StatisticsScreen() {
         setRefreshing(false);
       }
     },
-    [],
+    [user?.id, accessToken],
   );
 
   useFocusEffect(

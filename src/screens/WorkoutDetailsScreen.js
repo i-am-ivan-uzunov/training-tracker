@@ -8,9 +8,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import { deleteWorkout } from "../services/workoutsApi";
 
 export default function WorkoutDetailsScreen({ route, navigation }) {
+  const { user, accessToken } = useAuth();
   const [workout, setWorkout] = useState(route?.params?.workout || null);
   const [deleting, setDeleting] = useState(false);
 
@@ -31,7 +33,7 @@ export default function WorkoutDetailsScreen({ route, navigation }) {
   const performDelete = async () => {
     try {
       setDeleting(true);
-      await deleteWorkout(workout.id);
+      await deleteWorkout(workout.id, user?.id, accessToken);
       navigation.goBack();
     } catch (err) {
       Alert.alert("Error", err?.message || "Failed to delete workout.");

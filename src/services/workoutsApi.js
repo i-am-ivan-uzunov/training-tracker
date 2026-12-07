@@ -1,11 +1,12 @@
 import { SUPABASE_ANON_KEY, WORKOUTS_ENDPOINT } from "../config/supabase";
 
-const headers = {
+const buildHeaders = (accessToken, extraHeaders = {}) => ({
   apikey: SUPABASE_ANON_KEY,
-  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  Authorization: `Bearer ${accessToken || SUPABASE_ANON_KEY}`,
   "Content-Type": "application/json",
   Prefer: "return=representation",
-};
+  ...extraHeaders,
+});
 
 const parseErrorMessage = async (response, fallback) => {
   try {
@@ -16,14 +17,19 @@ const parseErrorMessage = async (response, fallback) => {
   }
 };
 
-export async function fetchWorkouts() {
-  const response = await fetch(`${WORKOUTS_ENDPOINT}?order=date.desc,id.desc`, {
-    method: "GET",
-    headers: {
-      ...headers,
-      "Cache-Control": "no-cache",
+export async function fetchWorkouts(userId, accessToken) {
+  if (!userId) {
+    return [];
+  }
+
+  const encodedUserId = encodeURIComponent(userId);
+  const response = await fetch(
+    `${WORKOUTS_ENDPOINT}?user_id=eq.${encodedUserId}&order=date.desc,id.desc`,
+    {
+      method: "GET",
+      headers: buildHeaders(accessToken, { "Cache-Control": "no-cache" }),
     },
-  });
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -37,11 +43,20 @@ export async function fetchWorkouts() {
   return response.json();
 }
 
-export async function createWorkout(workoutData) {
+export async function createWorkout(workoutData, userId, accessToken) {
+  if (!userId) {
+    throw new Error("Missing authenticated user ID.");
+  }
+
+  const payload = {
+    ...workoutData,
+    user_id: userId,
+  };
+
   const response = await fetch(WORKOUTS_ENDPOINT, {
     method: "POST",
-    headers,
-    body: JSON.stringify(workoutData),
+    headers: buildHeaders(accessToken),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
@@ -57,12 +72,16 @@ export async function createWorkout(workoutData) {
   return Array.isArray(created) ? created[0] : created;
 }
 
-export async function updateWorkout(id, workoutData) {
-  const response = await fetch(`${WORKOUTS_ENDPOINT}?id=eq.${id}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify(workoutData),
-  });
+export async function updateWorkout(id, workoutData, userId, accessToken) {
+  const userFilter = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
+  const response = await fetch(
+    `${WORKOUTS_ENDPOINT}?id=eq.${encodeURIComponent(id)}${userFilter}`,
+    {
+      method: "PATCH",
+      headers: buildHeaders(accessToken),
+      body: JSON.stringify(workoutData),
+    },
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -77,11 +96,15 @@ export async function updateWorkout(id, workoutData) {
   return Array.isArray(updated) ? updated[0] : updated;
 }
 
-export async function deleteWorkout(id) {
-  const response = await fetch(`${WORKOUTS_ENDPOINT}?id=eq.${id}`, {
-    method: "DELETE",
-    headers,
-  });
+export async function deleteWorkout(id, userId, accessToken) {
+  const userFilter = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : "";
+  const response = await fetch(
+    `${WORKOUTS_ENDPOINT}?id=eq.${encodeURIComponent(id)}${userFilter}`,
+    {
+      method: "DELETE",
+      headers: buildHeaders(accessToken),
+    },
+  );
 
   if (!response.ok) {
     throw new Error(

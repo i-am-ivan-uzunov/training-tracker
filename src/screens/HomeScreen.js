@@ -79,7 +79,8 @@ const sortByNewest = (list) =>
   });
 
 export default function HomeScreen({ navigation }) {
-  const { user, logout, updateProfile, setOpenDrawerFn } = useAuth();
+  const { user, accessToken, logout, updateProfile, setOpenDrawerFn } =
+    useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -96,6 +97,13 @@ export default function HomeScreen({ navigation }) {
 
   const loadWorkouts = useCallback(
     async ({ isRefresh = false, silent = false } = {}) => {
+      if (!user?.id) {
+        setWorkouts([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
       try {
         if (isRefresh) {
           setRefreshing(true);
@@ -103,7 +111,7 @@ export default function HomeScreen({ navigation }) {
           setLoading(true);
         }
         setError("");
-        const data = await fetchWorkouts();
+        const data = await fetchWorkouts(user.id, accessToken);
         setWorkouts(Array.isArray(data) ? data : []);
       } catch (err) {
         setError(err?.message || "Failed to load workouts.");
@@ -112,7 +120,7 @@ export default function HomeScreen({ navigation }) {
         setRefreshing(false);
       }
     },
-    [],
+    [user?.id, accessToken],
   );
 
   useFocusEffect(
