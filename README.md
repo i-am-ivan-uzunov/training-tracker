@@ -158,13 +158,13 @@ Database & Backend Integration (Supabase)
 
     Workouts CRUD (src/services/workoutsApi.js):
 
-        fetchWorkouts() — GET /rest/v1/workouts?select=*
+        fetchWorkouts(userId, accessToken) — GET /rest/v1/workouts?user_id=eq.<userId>&order=date.desc,id.desc
 
-        createWorkout(payload) — POST /rest/v1/workouts
+        createWorkout(payload, userId, accessToken) — POST /rest/v1/workouts (attaches user_id)
 
-        updateWorkout(id, payload) — PATCH /rest/v1/workouts?id=eq.<id>
+        updateWorkout(id, payload, userId, accessToken) — PATCH /rest/v1/workouts?id=eq.<id>&user_id=eq.<userId>
 
-        deleteWorkout(id) — DELETE /rest/v1/workouts?id=eq.<id>
+        deleteWorkout(id, userId, accessToken) — DELETE /rest/v1/workouts?id=eq.<id>&user_id=eq.<userId>
 
 Functional Guide
 Project Overview
@@ -221,11 +221,11 @@ Data Source & Backend
 
     Data Operations (CRUD):
 
-        Read (GET): Fetched on HomeScreen and StatisticsScreen via fetchWorkouts() (GET /rest/v1/workouts?select=*) with pull-to-refresh support.
+        Read (GET): Fetched on HomeScreen and StatisticsScreen via fetchWorkouts(user.id, accessToken) filtered by user_id with pull-to-refresh support.
 
-        Create (POST): Created in WorkoutFormScreen via createWorkout(payload) (POST /rest/v1/workouts), then reflected on HomeScreen.
+        Create (POST): Created in WorkoutFormScreen via createWorkout(payload, user.id, accessToken) with user_id set to the authenticated user, then reflected on HomeScreen.
 
-        Update / Delete (Mutation): Updated via updateWorkout(id, payload) (PATCH /rest/v1/workouts?id=eq.<id>) and deleted via deleteWorkout(id) (DELETE /rest/v1/workouts?id=eq.<id>), updating the list and UI state immediately after mutation.
+        Update / Delete (Mutation): Updated via updateWorkout(id, payload, user.id, accessToken) and deleted via deleteWorkout(id, user.id, accessToken), updating the list and UI state immediately after mutation.
 
 Forms & Validation
 
@@ -293,6 +293,6 @@ Steps
 
 Building the Android APK (EAS Build)
 
-    Direct APK Link: Download Android .apk
+    Direct APK Link: [Download Android .apk](https://expo.dev/artifacts/eas/NDAc5NmQRwO0VqzWB2SEI6iBUB7m8fSYrgxD2nIkdKY.apk)
 
     Build Profile: Built with EAS Build (preview profile) as a standalone Android .apk package that can be downloaded and installed directly on an Android device.
