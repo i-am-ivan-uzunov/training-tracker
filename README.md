@@ -1,6 +1,6 @@
 # Training Tracker — Gym Workout Tracker Mobile Application
 
-> **Android APK Download:** [Download Training Tracker APK](https://expo.dev/artifacts/eas/tIDATuvUqUt297rvYBu996H6zNcdyG-UC4NH8IAyQEw.apk)
+> **Android APK Download:** [Download Training Tracker APK](https://expo.dev/artifacts/eas/NDAc5NmQRwO0VqzWB2SEI6iBUB7m8fSYrgxD2nIkdKY.apk)
 
 **Training Tracker** is a cross-platform mobile application built with **React Native** and **Expo**, powered by **Supabase** for user authentication and cloud database persistence. The app allows athletes and gym enthusiasts to log training sessions, organize workouts by training focus, track personal records (PRs), monitor training statistics, and manage their user profile.
 
